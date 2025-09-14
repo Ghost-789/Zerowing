@@ -1,0 +1,388 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Zeroing Helper</title>
+  <meta name="theme-color" content="#0b1220">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon-192.png" sizes="192x192">
+  <style>
+    :root {
+      --bg: #0b1220;
+      --card: #0f172a;
+      --muted: #94a3b8;
+      --text: #e2e8f0;
+      --accent: #22d3ee;
+      --accent2: #10b981;
+      --btn: #1f2937;
+      --btnh: #334155;
+      --shadow: 0 10px 30px rgba(0,0,0,0.35);
+      font-synthesis-weight: none;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, Inter, Helvetica, Arial, sans-serif; background: var(--bg); color: var(--text); }
+    .container { max-width: 920px; margin: 0 auto; padding: 16px 16px 56px; }
+    header { display:flex; align-items:center; justify-content: space-between; gap: 12px; }
+    h1 { font-size: clamp(22px, 4.2vw, 30px); margin: 12px 0; }
+    .btn { background: var(--btn); color: var(--text); border: 0; border-radius: 14px; padding: 10px 14px; cursor: pointer; box-shadow: var(--shadow); }
+    .btn:hover { background: var(--btnh); }
+    .grid2 { display:grid; grid-template-columns: 1fr; gap:12px; }
+    @media (min-width:700px){ .grid2 { grid-template-columns: 1fr 1fr; } }
+    .card { background: var(--card); border-radius: 18px; padding: 14px; box-shadow: var(--shadow); }
+    label { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+    input, select { width: 100%; margin-top: 6px; background: #0b1220; color: var(--text); border-radius: 12px; border: 1px solid #1f2937; padding: 10px 12px; outline: none; }
+    input:focus, select:focus { border-color: var(--accent); }
+    .row { display:grid; grid-template-columns: 1fr; gap:12px; }
+    @media (min-width:700px){ .row { grid-template-columns: repeat(3, 1fr); } }
+    .pill { display:flex; gap:8px; }
+    .pill > .btn { flex:1; }
+    .resultGrid { display:grid; grid-template-columns: 1fr; gap:12px; }
+    @media (min-width:700px){ .resultGrid { grid-template-columns: 1fr 1fr; } }
+    .kpi { background: #0b1220; border-radius: 14px; padding: 10px 12px; }
+    .kpi .title { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em;}
+    .kpi .value { font-size: 28px; font-weight: 800; }
+    small { color: var(--muted); }
+    footer { text-align: center; font-size: 12px; color: var(--muted); margin-top: 20px; }
+    ol, ul { margin: 8px 0; padding-left: 18px; }
+    .accent { color: var(--accent2); }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>Ballistic Zeroing Helper</h1>
+      <div style="display:flex; gap:8px;">
+        <button class="btn" id="installBtn" style="display:none;">Install</button>
+        <button class="btn" id="resetBtn">Reset</button>
+      </div>
+    </header>
+    <p><small>Calculate scope clicks (MOA/MRAD/IPHY) or iron-sight corrections from group offset. Works offline after first load.</small></p>
+
+    <div class="grid2">
+      <div class="card">
+        <label>Units</label>
+        <div class="pill" style="margin-top:8px;">
+          <button class="btn" id="unitsImp">Imperial (in/yd)</button>
+          <button class="btn" id="unitsMet">Metric (cm/m)</button>
+        </div>
+      </div>
+      <div class="card">
+        <label>Mode</label>
+        <div class="pill" style="margin-top:8px;">
+          <button class="btn" id="modeOpt">Optic / Scope</button>
+          <button class="btn" id="modeIron">Iron Sights</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:12px;">
+      <h3>Inputs</h3>
+      <div class="row">
+        <div>
+          <label id="distLabel">Distance (yd)</label>
+          <input type="number" id="distance" value="25" step="any">
+        </div>
+        <div>
+          <label id="upLabel">Group center ↑/↓ (in)</label>
+          <input type="number" id="offsetUp" value="0" step="any">
+          <small>Positive = above point of aim</small>
+        </div>
+        <div>
+          <label id="rtLabel">Group center →/← (in)</label>
+          <input type="number" id="offsetRight" value="0" step="any">
+          <small>Positive = right of point of aim</small>
+        </div>
+      </div>
+      <div id="opticFields" class="row" style="margin-top:10px;">
+        <div>
+          <label>Click system</label>
+          <select id="clickSystem">
+            <option value="MOA">MOA</option>
+            <option value="MRAD">MRAD (MIL)</option>
+            <option value="IPHY">IPHY</option>
+          </select>
+        </div>
+        <div>
+          <label id="cvLabel">Click value (MOA/click)</label>
+          <input type="number" id="clickValue" value="0.25" step="any">
+          <small>Common: 0.25 MOA, 0.1 mrad</small>
+        </div>
+        <div style="display:flex; align-items:end;"><small>1 MOA ≈ 1.047&quot;/100 yd · 1 mrad = 3.6&quot;/100 yd</small></div>
+      </div>
+      <div id="ironFields" class="row" style="display:none; margin-top:10px;">
+        <div>
+          <label id="srLabel">Sight radius (in)</label>
+          <input type="number" id="sightRadius" value="6.5" step="any">
+        </div>
+        <div>
+          <label>Adjust which sight?</label>
+          <select id="whichSight">
+            <option value="rear">Rear sight</option>
+            <option value="front">Front sight</option>
+          </select>
+        </div>
+        <div style="display:flex; align-items:end;"><small>Rule: move <b>REAR</b> toward desired POI; move <b>FRONT</b> opposite.</small></div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:12px;">
+      <h3>Results</h3>
+      <div id="opticResult">
+        <div class="kpi"><div class="title">Inches per click</div><div class="value" id="inchesPerClick">0.000</div></div>
+        <div class="resultGrid" style="margin-top:10px;">
+          <div class="kpi">
+            <div class="title">Elevation</div>
+            <div class="value"><span id="elevClicks">0</span></div>
+            <div><small>clicks <b id="elevDir">—</b></small></div>
+          </div>
+          <div class="kpi">
+            <div class="title">Windage</div>
+            <div class="value"><span id="windClicks">0</span></div>
+            <div><small>clicks <b id="windDir">—</b></small></div>
+          </div>
+        </div>
+        <small>Tip: turret arrows usually show the direction the <i>impact</i> moves.</small>
+      </div>
+
+      <div id="ironResult" style="display:none;">
+        <div class="resultGrid">
+          <div class="kpi">
+            <div class="title">Vertical correction</div>
+            <div class="value"><span id="reqUp">0.000</span></div>
+            <div><small id="elevText"></small></div>
+          </div>
+          <div class="kpi">
+            <div class="title">Horizontal correction</div>
+            <div class="value"><span id="reqRight">0.000</span></div>
+            <div><small id="windText"></small></div>
+          </div>
+        </div>
+        <small>Front-sight changes of 0.010–0.020&quot; can be significant. Make small changes and re-test.</small>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:12px;">
+      <h3>Group Centroid Helper (optional)</h3>
+      <small>Enter shot impacts relative to POA. Use same sign rules.</small>
+      <div id="shots"></div>
+      <div style="display:flex; gap:8px; margin-top:8px;">
+        <button class="btn" id="addShot">Add shot</button>
+        <button class="btn" id="resetShots">Reset shots</button>
+        <button class="btn" id="useAvg">Use average as offsets</button>
+      </div>
+      <div style="margin-top:8px; display:none;" id="avgBox">
+        <small>Average group center: <b id="avgText"></b> (n=<span id="nShots">0</span>)</small>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:12px;">
+      <h3>Workflow</h3>
+      <ol>
+        <li>From stable position, shoot 3–5 shots at a clear aiming point.</li>
+        <li>Measure group <em>center</em> vs point of aim (vertical & horizontal).</li>
+        <li>Input distance and offsets, choose optic type, apply the suggested correction.</li>
+        <li>Re-shoot and iterate until centered, then confirm at your preferred zero distance.</li>
+      </ol>
+      <h4>Safety Notes</h4>
+      <ul>
+        <li>Follow all local laws and range rules. Keep muzzle in a safe direction.</li>
+        <li>Unload and verify clear before adjusting sights; use eye & ear protection.</li>
+        <li>Make small adjustments; ensure optic/sight mounting is secure.</li>
+      </ul>
+    </div>
+
+    <footer>© <span id="yr"></span> Zeroing Helper • <span class="accent">PWA</span> ready</footer>
+  </div>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const state = {
+    units: "imperial", // imperial or metric
+    mode: "optic", // optic or irons
+    distance: 25,
+    offsetUp: 0,
+    offsetRight: 0,
+    clickSystem: "MOA",
+    clickValue: 0.25,
+    sightRadius: 6.5,
+    whichSight: "rear",
+    shots: [{up:"", right:""}, {up:"", right:""}, {up:"", right:""}]
+  };
+
+  const isImperial = () => state.units === "imperial";
+  const toInches = (v) => isImperial() ? v : v / 2.54;
+  const toYards  = (v) => isImperial() ? v : v * 1.0936133;
+  const toCm     = (v) => isImperial() ? v * 2.54 : v;
+
+  function renderUnits() {
+    $("distLabel").textContent = "Distance (" + (isImperial() ? "yd" : "m") + ")";
+    $("upLabel").textContent = "Group center ↑/↓ (" + (isImperial() ? "in" : "cm") + ")";
+    $("rtLabel").textContent = "Group center →/← (" + (isImperial() ? "in" : "cm") + ")";
+    $("srLabel").textContent = "Sight radius (" + (isImperial() ? "in" : "cm") + ")";
+  }
+
+  function renderMode() {
+    const optic = state.mode === "optic";
+    $("opticFields").style.display = optic ? "grid" : "none";
+    $("ironFields").style.display = optic ? "none" : "grid";
+    $("opticResult").style.display = optic ? "block" : "none";
+    $("ironResult").style.display = optic ? "none" : "block";
+    $("cvLabel").textContent = "Click value (" + (state.clickSystem === "MRAD" ? "mrad/click" : state.clickSystem + "/click") + ")";
+  }
+
+  function compute() {
+    const distYd = toYards(parseFloat($("distance").value) || 0);
+    const offUp = toInches(parseFloat($("offsetUp").value) || 0);
+    const offRt = toInches(parseFloat($("offsetRight").value) || 0);
+
+    if (state.mode === "optic" && distYd > 0) {
+      let inchesPerClick = 0;
+      const cv = parseFloat($("clickValue").value) || 0;
+      if (state.clickSystem === "MOA") {
+        inchesPerClick = (cv * 1.047) * (distYd / 100);
+      } else if (state.clickSystem === "IPHY") {
+        inchesPerClick = (cv * 1.0) * (distYd / 100);
+      } else if (state.clickSystem === "MRAD") {
+        inchesPerClick = (cv * 3.6) * (distYd / 100);
+      }
+      $("inchesPerClick").textContent = inchesPerClick.toFixed(3);
+      const elevClicks = inchesPerClick > 0 ? Math.round(Math.abs(offUp) / inchesPerClick) : 0;
+      const windClicks = inchesPerClick > 0 ? Math.round(Math.abs(offRt) / inchesPerClick) : 0;
+      $("elevClicks").textContent = elevClicks;
+      $("windClicks").textContent = windClicks;
+      $("elevDir").textContent = offUp > 0 ? "DOWN" : offUp < 0 ? "UP" : "—";
+      $("windDir").textContent = offRt > 0 ? "LEFT" : offRt < 0 ? "RIGHT" : "—";
+      return;
+    }
+
+    // irons
+    const distanceInches = toYards(parseFloat($("distance").value) || 0) * 36;
+    const sightRadiusInches = toInches(parseFloat($("sightRadius").value) || 0);
+    const reqMoveUpIn = (Math.abs(offUp) * sightRadiusInches) / (distanceInches || 1);
+    const reqMoveRtIn = (Math.abs(offRt) * sightRadiusInches) / (distanceInches || 1);
+    $("reqUp").textContent = isImperial() ? reqMoveUpIn.toFixed(3) + " in" : toCm(reqMoveUpIn).toFixed(2) + " cm";
+    $("reqRight").textContent = isImperial() ? reqMoveRtIn.toFixed(3) + " in" : toCm(reqMoveRtIn).toFixed(2) + " cm";
+
+    if ($("whichSight").value === "rear") {
+      $("elevText").textContent = offUp > 0 ? "Move REAR sight DOWN" : offUp < 0 ? "Move REAR sight UP" : "No vertical change";
+      $("windText").textContent = offRt > 0 ? "Move REAR sight RIGHT" : offRt < 0 ? "Move REAR sight LEFT" : "No horizontal change";
+    } else {
+      $("elevText").textContent = offUp > 0 ? "RAISE front sight (taller front)" : offUp < 0 ? "LOWER front sight" : "No vertical change";
+      $("windText").textContent = offRt > 0 ? "DRIFT front sight LEFT" : offRt < 0 ? "DRIFT front sight RIGHT" : "No horizontal change";
+    }
+  }
+
+  function renderShots() {
+    const host = $("shots");
+    host.innerHTML = "";
+    state.shots.forEach((s, idx) => {
+      const row = document.createElement("div");
+      row.className = "row";
+      row.innerHTML = \`
+        <div><label>Shot \${idx+1} ↑/↓ (\${isImperial() ? "in" : "cm"})</label>
+          <input value="\${s.up}" data-idx="\${idx}" data-key="up"></div>
+        <div><label>Shot \${idx+1} →/← (\${isImperial() ? "in" : "cm"})</label>
+          <input value="\${s.right}" data-idx="\${idx}" data-key="right"></div>
+        <div style="display:flex; align-items:end;"><button class="btn" data-rem="\${idx}">Remove</button></div>\`;
+      host.appendChild(row);
+    });
+  }
+
+  function avgShots() {
+    const vals = state.shots.map(s => ({ up: parseFloat(s.up), right: parseFloat(s.right) }))
+      .filter(v => Number.isFinite(v.up) && Number.isFinite(v.right));
+    if (!vals.length) return null;
+    const su = vals.reduce((a,b)=>a+b.up, 0), sr = vals.reduce((a,b)=>a+b.right, 0);
+    const up = +(su/vals.length).toFixed(2), right = +(sr/vals.length).toFixed(2);
+    return { up, right, n: vals.length };
+  }
+
+  // Hook up events
+  $("unitsImp").onclick = () => { state.units = "imperial"; renderUnits(); compute(); renderShots(); };
+  $("unitsMet").onclick = () => { state.units = "metric"; renderUnits(); compute(); renderShots(); };
+
+  $("modeOpt").onclick = () => { state.mode = "optic"; renderMode(); compute(); };
+  $("modeIron").onclick = () => { state.mode = "irons"; renderMode(); compute(); };
+
+  $("distance").oninput = compute;
+  $("offsetUp").oninput = compute;
+  $("offsetRight").oninput = compute;
+  $("clickSystem").onchange = (e) => { state.clickSystem = e.target.value; renderMode(); compute(); };
+  $("clickValue").oninput = compute;
+  $("sightRadius").oninput = compute;
+  $("whichSight").onchange = compute;
+
+  $("addShot").onclick = () => { state.shots.push({up:"", right:""}); renderShots(); };
+  $("resetShots").onclick = () => { state.shots = [{up:"", right:""}, {up:"", right:""}, {up:"", right:""}]; renderShots(); $("avgBox").style.display="none"; };
+  $("useAvg").onclick = () => {
+    const a = avgShots();
+    if (!a) return;
+    $("avgBox").style.display = "block";
+    $("avgText").textContent = (isImperial() ? a.up + " in up/down, " + a.right + " in right/left"
+                                              : (a.up*2.54).toFixed(2) + " cm up/down, " + (a.right*2.54).toFixed(2) + " cm right/left");
+    $("nShots").textContent = a.n;
+    $("offsetUp").value = a.up;
+    $("offsetRight").value = a.right;
+    compute();
+  };
+
+  $("shots").addEventListener("input", (e) => {
+    const t = e.target;
+    if (t.tagName === "INPUT") {
+      const idx = +t.dataset.idx, key = t.dataset.key;
+      state.shots[idx][key] = t.value;
+    }
+  });
+  $("shots").addEventListener("click", (e) => {
+    const t = e.target;
+    if (t.dataset && t.dataset.rem !== undefined) {
+      const idx = +t.dataset.rem;
+      state.shots.splice(idx,1);
+      renderShots();
+    }
+  });
+
+  $("resetBtn").onclick = () => {
+    state.units = "imperial";
+    state.mode = "optic";
+    $("distance").value = 25;
+    $("offsetUp").value = 0;
+    $("offsetRight").value = 0;
+    state.clickSystem = "MOA";
+    $("clickSystem").value = "MOA";
+    $("clickValue").value = 0.25;
+    $("sightRadius").value = 6.5;
+    $("whichSight").value = "rear";
+    state.shots = [{up:"", right:""}, {up:"", right:""}, {up:"", right:""}];
+    renderUnits(); renderMode(); renderShots(); compute();
+  };
+
+  // Init
+  $("yr").textContent = new Date().getFullYear();
+  renderUnits(); renderMode(); renderShots(); compute();
+
+  // PWA: service worker + install prompt
+  let deferredPrompt = null;
+  const installBtn = $("installBtn");
+  window.addEventListener("beforeinstallprompt", (e) => {
+    e.preventDefault();
+    deferredPrompt = e;
+    installBtn.style.display = "inline-block";
+  });
+  installBtn.addEventListener("click", async () => {
+    if (!deferredPrompt) return;
+    deferredPrompt.prompt();
+    await deferredPrompt.userChoice;
+    deferredPrompt = null;
+    installBtn.style.display = "none";
+  });
+  if ("serviceWorker" in navigator) {
+    window.addEventListener("load", () => {
+      navigator.serviceWorker.register("./sw.js");
+    });
+  }
+})();</script>
+</body>
+</html>
